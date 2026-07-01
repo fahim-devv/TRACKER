@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Multi-Target Radar Dashboard</title>
+    <title>Global Radar Multi-Monitor</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         body, html { margin: 0; padding: 0; height: 100%; width: 100%; font-family: monospace; background: #111; overflow: hidden; }
@@ -15,12 +15,14 @@
         }
         .device-listing { background: rgba(0,0,0,0.6); padding: 5px; border-left: 3px solid #00ff00; margin-top: 5px; font-size: 11px; }
     </style>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
 </head>
 <body>
 
 <div id="sidebar">
-    <h3>RADAR MULTI-MONITOR</h3>
-    <div>ACTIVE TARGETS: <span id="count">0</span></div>
+    <h3>GLOBAL RADAR MONITOR</h3>
+    <div>ONLINE TARGETS: <span id="count">0</span></div>
     <div id="deviceList"></div>
 </div>
 
@@ -28,48 +30,56 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+    // Your verified Firebase configurations
+    const firebaseConfig = {
+        apiKey: "AIzaSyDCeJ00BT0ODn34gwzkE3U8vHyDe1dVz5o",
+        authDomain: "tracker-38206.firebaseapp.com",
+        databaseURL: "https://tracker-38206-default-rtdb.firebaseio.com",
+        projectId: "tracker-38206",
+        storageBucket: "tracker-38206.firebasestorage.app",
+        messagingSenderId: "393055696899",
+        appId: "1:393055696899:web:44cf6722231a8d62867636"
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
     const map = L.map('map').setView([23.8103, 90.4125], 7); 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
-    // Dictionary tracking all markers currently rendered on screen
     const activeMarkers = {};
     const activeCircles = {};
 
-    function updateRadarMap() {
+    // Pulls data straight from the cloud to plot pins
+    database.ref('devices').on('value', (snapshot) => {
+        const devices = snapshot.val();
         let activeCount = 0;
         let listHTML = "";
 
-        // Iterate through all storage slots
-        for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key.startsWith('gps_device_')) {
+        if (devices) {
+            for (let id in devices) {
                 activeCount++;
-                const data = JSON.parse(localStorage.getItem(key));
+                const data = devices[id];
                 
                 listHTML += `<div class="device-listing">
                     <strong>[+] ${data.id}</strong><br>
                     Lat: ${data.lat.toFixed(4)} | Lng: ${data.lng.toFixed(4)}<br>
-                    Updated: ${data.timestamp}
+                    Time: ${data.timestamp}
                 </div>`;
 
-                // If marker exists, move it. If not, construct a new one.
                 if (activeMarkers[data.id]) {
                     activeMarkers[data.id].setLatLng([data.lat, data.lng]);
                     activeCircles[data.id].setLatLng([data.lat, data.lng]);
                     activeCircles[data.id].setRadius(data.acc);
                 } else {
-                    activeMarkers[data.id] = L.marker([data.lat, data.lng]).addTo(map)
-                        .bindPopup(`<b>Target: ${data.id}</b>`).openPopup();
+                    activeMarkers[data.id] = L.marker([data.lat, data.lng]).addTo(map).bindPopup(`<b>${data.id}</b>`).openPopup();
                     activeCircles[data.id] = L.circle([data.lat, data.lng], { radius: data.acc, color: '#00ff00', fillOpacity: 0.1 }).addTo(map);
                 }
             }
         }
-
         document.getElementById('count').innerText = activeCount;
         document.getElementById('deviceList').innerHTML = listHTML;
-    }
-
-    setInterval(updateRadarMap, 2000);
+    });
 </script>
 </body>
 </html>
