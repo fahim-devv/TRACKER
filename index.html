@@ -15,6 +15,7 @@
         }
         .device-listing { background: rgba(0,0,0,0.6); padding: 5px; border-left: 3px solid #00ff00; margin-top: 5px; font-size: 11px; }
     </style>
+    <!-- Firebase Legacy SDK Scripts -->
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
 </head>
@@ -30,7 +31,7 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-    // Your verified Firebase configurations
+    // Firebase Configuration
     const firebaseConfig = {
         apiKey: "AIzaSyDCeJ00BT0ODn34gwzkE3U8vHyDe1dVz5o",
         authDomain: "tracker-38206.firebaseapp.com",
@@ -44,13 +45,14 @@
     firebase.initializeApp(firebaseConfig);
     const database = firebase.database();
 
+    // Default view centered on Bangladesh coordinates
     const map = L.map('map').setView([23.8103, 90.4125], 7); 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
     const activeMarkers = {};
     const activeCircles = {};
 
-    // Pulls data straight from the cloud to plot pins
+    // Continuous Real-Time cloud syncing
     database.ref('devices').on('value', (snapshot) => {
         const devices = snapshot.val();
         let activeCount = 0;
@@ -62,17 +64,20 @@
                 const data = devices[id];
                 
                 listHTML += `<div class="device-listing">
-                    <strong>[+] ${data.id}</strong><br>
-                    Lat: ${data.lat.toFixed(4)} | Lng: ${data.lng.toFixed(4)}<br>
-                    Time: ${data.timestamp}
+                    <strong>[+] Node: ${data.id}</strong><br>
+                    Lat: ${data.lat.toFixed(5)} | Lng: ${data.lng.toFixed(5)}<br>
+                    Accuracy: ${data.acc.toFixed(1)}m<br>
+                    Last Seen: ${data.timestamp}
                 </div>`;
 
                 if (activeMarkers[data.id]) {
+                    // Update existing marker and accuracy bubble positions
                     activeMarkers[data.id].setLatLng([data.lat, data.lng]);
                     activeCircles[data.id].setLatLng([data.lat, data.lng]);
                     activeCircles[data.id].setRadius(data.acc);
                 } else {
-                    activeMarkers[data.id] = L.marker([data.lat, data.lng]).addTo(map).bindPopup(`<b>${data.id}</b>`).openPopup();
+                    // Instantiation loop for newly discovered nodes
+                    activeMarkers[data.id] = L.marker([data.lat, data.lng]).addTo(map).bindPopup(`<b>Device: ${data.id}</b>`);
                     activeCircles[data.id] = L.circle([data.lat, data.lng], { radius: data.acc, color: '#00ff00', fillOpacity: 0.1 }).addTo(map);
                 }
             }
