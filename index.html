@@ -6,26 +6,66 @@
     <title>Radar Tracking Dashboard</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
-        body { font-family: 'Courier New', Courier, monospace; margin: 0; background: #111; color: #00ff00; display: flex; height: 100vh; }
-        #sidebar { width: 300px; padding: 20px; background: #1a1a1a; border-right: 2px solid #333; box-sizing: border-box; }
-        #map { flex-grow: 1; height: 100%; }
-        .data-box { background: #000; padding: 10px; border: 1px solid #00ff00; margin-top: 15px; border-radius: 4px; font-size: 12px; }
-        h3 { color: #fff; margin-top: 0; }
+        body, html { 
+            margin: 0; 
+            padding: 0; 
+            height: 100%; 
+            width: 100%; 
+            font-family: 'Courier New', Courier, monospace; 
+            background: #111; 
+            overflow: hidden;
+        }
+        /* Map fills 100% of the screen background */
+        #map { 
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%; 
+            height: 100%;
+            z-index: 1;
+        }
+        /* Sidebar now floats beautifully on top of the map like a real radar */
+        #sidebar { 
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: calc(100% - 20px); 
+            max-width: 320px;
+            padding: 15px; 
+            background: rgba(26, 26, 26, 0.9); /* Slightly see-through */
+            border: 2px solid #00ff00;
+            border-radius: 8px;
+            box-sizing: border-box; 
+            z-index: 1000; /* Forces it to stay in front of the map */
+            color: #00ff00;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        .data-box { 
+            background: rgba(0, 0, 0, 0.8); 
+            padding: 8px; 
+            border: 1px solid #00ff00; 
+            margin-top: 10px; 
+            border-radius: 4px; 
+            font-size: 11px; 
+        }
+        .data-box p { margin: 5px 0; }
+        h3 { color: #fff; margin: 0 0 5px 0; font-size: 16px; }
+        hr { border: 0; border-top: 1px solid #333; margin: 8px 0; }
     </style>
 </head>
 <body>
 
 <div id="sidebar">
     <h3>TARGET MONITOR</h3>
-    <hr style="border-color: #333;">
-    <div>SYSTEM STATUS: <span id="status" style="color: red;">IDLE</span></div>
+    <hr>
+    <div>STATUS: <span id="status" style="color: red; font-weight: bold;">IDLE</span></div>
     
     <div class="data-box">
         <strong>LIVE TELEMETRY:</strong>
-        <p>Latitude: <span id="lat">--</span></p>
-        <p>Longitude: <span id="lng">--</span></p>
+        <p>Lat: <span id="lat">--</span></p>
+        <p>Lng: <span id="lng">--</span></p>
         <p>Accuracy: <span id="acc">--</span></p>
-        <p>Last Ping: <span id="time">--</span></p>
+        <p>Time: <span id="time">--</span></p>
     </div>
 </div>
 
@@ -33,46 +73,45 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-    // Initialize default map view (Centered globally initially)
-    const map = L.map('map').setView([23.8103, 90.4125], 13); // Defaults over Dhaka
+    // Initialize map centered over Bangladesh
+    const map = L.map('map', { zoomControl: false }).setView([23.8103, 90.4125], 7); 
     
-    // Load free OpenStreetMap map tiles
+    // Move zoom buttons to top right corner so they don't block the radar box
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // Load OpenStreetMap tiles
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '© OpenStreetMap contributors'
+        attribution: '© OSM'
     }).addTo(map);
 
     let targetMarker = null;
     let targetCircle = null;
 
-    // Polling function to catch incoming target coordinate pings
     function checkIncomingPings() {
         const rawData = localStorage.getItem('live_target_gps');
         if (rawData) {
             const gps = JSON.parse(rawData);
             
-            // Update Dashboard Text Elements
             document.getElementById('status').innerText = "LIVE STREAMING";
             document.getElementById('status').style.color = "#00ff00";
             document.getElementById('lat').innerText = gps.lat.toFixed(6);
             document.getElementById('lng').innerText = gps.lng.toFixed(6);
-            document.getElementById('acc').innerText = gps.acc.toFixed(1) + " meters";
+            document.getElementById('acc').innerText = gps.acc.toFixed(1) + "m";
             document.getElementById('time').innerText = gps.timestamp;
 
-            // Move Map View & Marker to exact location point
             if (targetMarker) {
                 targetMarker.setLatLng([gps.lat, gps.lng]);
                 targetCircle.setLatLng([gps.lat, gps.lng]);
-                targetCircle.setRadius(gps.acc); // Accurate to the precise radius shaded circle
+                targetCircle.setRadius(gps.acc);
             } else {
-                targetMarker = L.marker([gps.lat, gps.lng]).addTo(map).bindPopup("Target Phone").openPopup();
-                targetCircle = L.circle([gps.lat, gps.lng], { radius: gps.acc, color: 'red', fillOpacity: 0.15 }).addTo(map);
+                targetMarker = L.marker([gps.lat, gps.lng]).addTo(map);
+                targetCircle = L.circle([gps.lat, gps.lng], { radius: gps.acc, color: 'red', fillOpacity: 0.2 }).addTo(map);
             }
-            map.setView([gps.lat, gps.lng], 17); // Zooms into high-precision view
+            map.setView([gps.lat, gps.lng], 16); 
         }
     }
 
-    // Continuously check for coordinate payload updates every 2 seconds
     setInterval(checkIncomingPings, 2000);
 </script>
 </body>
